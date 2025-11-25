@@ -63,7 +63,7 @@ Utils.w = wrapper
 const parseDate = (cfg) => {
   const { date, utc } = cfg
   if (date === null) return new Date(NaN) // null is invalid
-  if (Utils.u(date)) return new Date() // today
+  if (Utils.u(date)) return new Date(NaN) // undefined should NOT default to "now", treat it as invalid like null
   if (date instanceof Date) return new Date(date)
   if (typeof date === 'string' && !/Z$/i.test(date)) {
     const d = date.match(C.REGEX_PARSE)
