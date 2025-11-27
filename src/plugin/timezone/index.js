@@ -40,32 +40,35 @@ export default (o, c, d) => {
     const date = new Date(timestamp)
     const dtf = getDateTimeFormat(timezone, options)
     return dtf.formatToParts(date)
-  }
-
+  } 
   const tzOffset = (timestamp, timezone) => {
-    const formatResult = makeFormatParts(timestamp, timezone)
-    const filled = []
-    for (let i = 0; i < formatResult.length; i += 1) {
-      const { type, value } = formatResult[i]
-      const pos = typeToPos[type]
+    try {
+      const dtf = getDateTimeFormat(timezone)
+      const parts = dtf.formatToParts(new Date(timestamp))
 
-      if (pos >= 0) {
-        filled[pos] = parseInt(value, 10)
+      const obj = {}
+      for (const p of parts) {
+        if (p.type !== 'literal') obj[p.type] = parseInt(p.value, 10)
       }
+      const hour = obj.hour === 24 ? 0 : obj.hour
+      const localIso = `${obj.year}-${String(obj.month).padStart(2, '0')}-${String(obj.day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(obj.minute).padStart(2, '0')}:${String(obj.second).padStart(2, '0')}.000`
+      const localAsUTC = Date.parse(localIso + 'Z')
+      const utcTs = +timestamp
+      return Math.round((localAsUTC - utcTs) / 60000)
+    } catch (e) { 
+      const formatResult = makeFormatParts(timestamp, timezone)
+      const filled = []
+      for (let i = 0; i < formatResult.length; i += 1) {
+        const { type, value } = formatResult[i]
+        const pos = typeToPos[type]
+        if (pos >= 0) filled[pos] = parseInt(value, 10)
+      }
+      const hour = filled[3] === 24 ? 0 : filled[3]
+      const utcString = `${filled[0]}-${filled[1]}-${filled[2]} ${hour}:${filled[4]}:${filled[5]}:000`
+      const utcTs = d.utc(utcString).valueOf()
+      return Math.round((utcTs - +timestamp) / 60000)
     }
-    const hour = filled[3]
-    // Workaround for the same behavior in different node version
-    // https://github.com/nodejs/node/issues/33027
-    /* istanbul ignore next */
-    const fixedHour = hour === 24 ? 0 : hour
-    const utcString = `${filled[0]}-${filled[1]}-${filled[2]} ${fixedHour}:${filled[4]}:${filled[5]}:000`
-    const utcTs = d.utc(utcString).valueOf()
-    let asTS = +timestamp
-    const over = asTS % 1000
-    asTS -= over
-    return (utcTs - asTS) / (60 * 1000)
   }
-
   // find the right offset a given local time. The o input is our guess, which determines which
   // offset we'll pick in ambiguous cases (e.g. there are two 3 AMs b/c Fallback DST)
   // https://github.com/moment/luxon/blob/master/src/datetime.js#L76
